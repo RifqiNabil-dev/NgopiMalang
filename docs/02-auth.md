@@ -23,7 +23,7 @@ Autentikasi sudah memakai Supabase Auth. Tidak ada lagi akun palsu.
 ### Mengatur koneksi (sekali per orang)
 
 1. Supabase Dashboard → **Project Settings → API**, salin **Project URL** dan **anon public key**.
-2. Buka `local.properties` di root proyek (tidak ikut GitHub), isi:
+2. Buka `../local.properties` di root proyek (tidak ikut GitHub), isi:
 
    ```
    SUPABASE_URL=https://xxxxxxxx.supabase.co
@@ -98,7 +98,7 @@ Pesan ini yang tampil di bawah kolom password, jadi tidak perlu `try/catch` di l
 | Hal | Aturan |
 |---|---|
 | Password | jangan pernah ditampilkan/di-log |
-| Kunci Supabase | simpan di `local.properties`, jangan di kode atau GitHub |
+| Kunci Supabase | simpan di `../local.properties`, jangan di kode atau GitHub |
 | Logout | panggil `authViewModel.logout()`, jangan mengubah state dari layar |
 | Navigasi | tetap lewat `AppNavHost`, jangan pindah layar manual dari dalam composable |
 

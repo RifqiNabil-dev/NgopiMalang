@@ -291,7 +291,7 @@ Jangan dihapus lebih awal, karena akan memutus build anggota lain yang belum sel
 |---|---|---|
 | 1 | `core/ui/FeaturePlaceholderScreen.kt` | Aman sekarang; tidak dipakai siapa pun |
 | 2 | `imageResId` di `Cafe.kt` dan 9 `cafe_*.jpg` di `drawable/` | `CafeCard` dan `DirectoryDetailScreen` sudah memakai foto dari Storage |
-| 3 | `DummyData.kt` | `grep -rn "DummyData"` kosong di seluruh `app/src/main/java` |
+| 3 | `DummyData.kt` | `grep -rn "DummyData"` kosong di seluruh `../app/src/main/java` |
 
 `core/data/` **tidak** dihapus. Setelah `DummyData.kt` hilang, folder itu justru berisi `SupabaseClient.kt` dan `ApiError.kt`.
 

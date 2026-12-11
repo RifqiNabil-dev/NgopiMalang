@@ -25,7 +25,7 @@ Kalau salah satu belum ada, berhenti dan tunggu — kalau dipaksa, kamu akan men
 | Dependency Supabase, Ktor, serialization, Coil sudah masuk `build.gradle` | Project bisa `sync` tanpa error |
 | Tabel `cafes`, `vibes`, `cafe_vibes` dan bucket `cafe-photos` sudah ada | sudah ada |
 
-Jangan menambah dependency sendiri. Semua kebutuhan pustaka masuk sekali di `gradle/libs.versions.toml` pada branch, supaya tidak ada dua versi berbeda di branch yang berbeda.
+Jangan menambah dependency sendiri. Semua kebutuhan pustaka masuk sekali di `../gradle/libs.versions.toml` pada branch, supaya tidak ada dua versi berbeda di branch yang berbeda.
 
 ---
 

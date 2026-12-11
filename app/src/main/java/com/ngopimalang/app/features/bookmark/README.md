@@ -8,4 +8,4 @@ Belum diisi. Target: daftar saved spot (LazyColumn) → detail → form catatan 
 
 ---
 
-📖 **Panduan lengkap:** [`docs/06-bookmark.md`](../../../../../../assets/docs/06-bookmark.md)
+📖 **Panduan lengkap:** [`docs/06-bookmark.md`](../../../../../../../../../docs/06-bookmark.md)

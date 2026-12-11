@@ -1,6 +1,6 @@
 # Fitur Ulasan & Rating — bahan & tugas
 
-> **Pemilik:** Shelfina Khayla Anindita — folder `features/reviews/` baru berisi `README.md`.
+> **Pemilik:** Shelfina Khayla Anindita — folder `features/reviews/` baru berisi `../README.md`.
 > **Panduan** yang isinya bahan yang sudah tersedia + daftar tugas. ikuti aturan di [08-komponen-bersama.md](08-komponen-bersama.md).
 
 ---
@@ -48,7 +48,7 @@ tapi masih `FeaturePlaceholderScreen(...)`. Ganti blok itu dengan layarmu.
 | 1 | `features/reviews/ReviewsViewModel.kt` | state + filter rating |
 | 2 | `features/reviews/ReviewsScreen.kt` | daftar ulasan + tab filter |
 | 3 | (opsional) `ReviewFormScreen.kt` | form tulis ulasan (belum ada backend, cukup dummy) |
-| 4 | update `README.md` di folder fitur | catatan singkat apa yang sudah dibuat |
+| 4 | update `../README.md` di folder fitur | catatan singkat apa yang sudah dibuat |
 
 Rincian tugas:
 

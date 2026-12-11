@@ -35,4 +35,4 @@
 
 ---
 
-📖 **Panduan lengkap:** [`docs/03-eventpromo.md`](../../../../../../assets/docs/03-eventpromo.md)
+📖 **Panduan lengkap:** [`docs/03-eventpromo.md`](../../../../../../../../../docs/03-eventpromo.md)

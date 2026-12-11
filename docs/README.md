@@ -3,7 +3,7 @@
 Aplikasi katalog cafe Malang — tugas akhir PAPB PTI A.
 Tahap sekarang: **Progress 1 — halaman antarmuka, data masih dummy (belum ada database).**
 
-> **Lokasi folder ini:** `app/src/main/assets/docs/`
+> **Lokasi folder ini:** ``
 > Di Android Studio, buka panel Project dalam tampilan **Android** → `app` → **`assets`** → **`docs`**.
 > (Kalau `assets` belum kelihatan, klik kanan `app` → *Reload from Disk* atau lakukan Gradle Sync sekali.)
 > Semua file panduan sengaja ditaruh di dalam modul `app` supaya ikut terlihat di tampilan Android.
@@ -29,7 +29,7 @@ export ANDROID_HOME=$HOME/Android/Sdk
 ./gradlew assembleDebug
 ```
 
-Hasil APK: `app/build/outputs/apk/debug/app-debug.apk`
+Hasil APK: `../app/build/outputs/apk/debug/app-debug.apk`
 
 **Cara login:** pakai email dan password apa saja (password minimal 6 karakter).
 Tidak perlu akun asli, karena autentikasi masih dummy (Progress 1).

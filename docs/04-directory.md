@@ -1,6 +1,6 @@
 # Fitur Direktori Cafe — bahan & tugas
 
-> **Pemilik:** Ossa Amelia Zuhra Lubis — folder `features/directory/` baru berisi `README.md`.
+> **Pemilik:** Ossa Amelia Zuhra Lubis — folder `features/directory/` baru berisi `../README.md`.
 > **Panduan** yang isinya bahan yang sudah tersedia + daftar tugas. ikuti aturan di [08-komponen-bersama.md](08-komponen-bersama.md).
 
 ---
@@ -50,7 +50,7 @@ Route `NavRoutes.DIRECTORY` sudah ada di `AppNavHost.kt`, tapi isinya masih
 | 1 | `features/directory/DirectoryViewModel.kt` | state + logika pencarian & filter |
 | 2 | `features/directory/DirectoryScreen.kt` | layar grid daftar cafe |
 | 3 | (opsional) `DirectoryDetailScreen.kt` + route baru | detail satu cafe |
-| 4 | update `README.md` di folder fitur | catatan singkat apa yang sudah dibuat |
+| 4 | update `../README.md` di folder fitur | catatan singkat apa yang sudah dibuat |
 
 Rincian tugas:
 
