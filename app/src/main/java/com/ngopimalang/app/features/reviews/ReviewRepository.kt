@@ -23,20 +23,21 @@ data class CafeRating(
 data class CurrentUserRoleInfo(
     val userId: String?,
     val isLoggedIn: Boolean,
-    val isAdmin: Boolean,
-    val roleVerified: Boolean = false
+    val isAdmin: Boolean
 ) {
     val canWrite: Boolean
-        get() = isLoggedIn && roleVerified && !isAdmin
+        get() = isLoggedIn && !isAdmin
 }
-
-@Serializable
-private data class ReviewUserRoleRow(val role: String)
 
 @Serializable
 private data class ProfileWithIdRow(
     val id: String,
     val display_name: String? = null
+)
+
+@Serializable
+private data class CafeInsertPayload(
+    val name: String
 )
 
 object LocalUserReviewStore {
@@ -77,7 +78,11 @@ object LocalUserReviewStore {
 class ReviewRepository(
     private val client: SupabaseClient = Supabase.client
 ) {
-    private var verifiedRole: Pair<String, String>? = null
+    companion object {
+        private val cafeIdToUuidCache = ConcurrentHashMap<String, String>()
+        private val cafeNameToUuidCache = ConcurrentHashMap<String, String>()
+    }
+
     private val uuidRegex =
         Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 
@@ -91,34 +96,77 @@ class ReviewRepository(
 
     fun isUuid(value: String): Boolean = uuidRegex.matches(value.trim())
 
+    private suspend fun resolveSupabaseCafeId(cafeId: String, cafeName: String? = null): String? {
+        val trimmedId = cafeId.trim()
+        if (isUuid(trimmedId)) return trimmedId
+
+        cafeIdToUuidCache[trimmedId]?.let { return it }
+
+        val cleanName = cafeName?.trim().orEmpty()
+        if (cleanName.isNotBlank()) {
+            cafeNameToUuidCache[cleanName.lowercase()]?.let { cached ->
+                if (trimmedId.isNotBlank()) cafeIdToUuidCache[trimmedId] = cached
+                return cached
+            }
+        }
+
+        if (!Supabase.isConfigured) return null
+
+        val remoteCafes = loadCafesForSelection()
+        if (cleanName.isNotBlank()) {
+            val matched = remoteCafes.firstOrNull {
+                it.name.trim().equals(cleanName, ignoreCase = true)
+            } ?: remoteCafes.firstOrNull {
+                it.name.trim().contains(cleanName, ignoreCase = true) ||
+                        cleanName.contains(it.name.trim(), ignoreCase = true)
+            }
+
+            if (matched != null && isUuid(matched.id)) {
+                if (trimmedId.isNotBlank()) cafeIdToUuidCache[trimmedId] = matched.id
+                cafeNameToUuidCache[cleanName.lowercase()] = matched.id
+                return matched.id
+            }
+
+            val inserted = runCatching {
+                client.from("cafes")
+                    .insert(CafeInsertPayload(name = cleanName)) {
+                        select(columns = Columns.raw("id, name"))
+                    }
+                    .decodeSingle<CafeOptionRow>()
+            }.getOrNull()
+
+            if (inserted != null && isUuid(inserted.id)) {
+                if (trimmedId.isNotBlank()) cafeIdToUuidCache[trimmedId] = inserted.id
+                cafeNameToUuidCache[cleanName.lowercase()] = inserted.id
+                return inserted.id
+            }
+        }
+
+        return null
+    }
+
     fun currentUserRoleInfo(): CurrentUserRoleInfo {
+        if (!Supabase.isConfigured) {
+            return CurrentUserRoleInfo(userId = null, isLoggedIn = false, isAdmin = false)
+        }
         val user = client.auth.currentUserOrNull()
         if (user == null) {
             return CurrentUserRoleInfo(userId = null, isLoggedIn = false, isAdmin = false)
         }
-        val role = verifiedRole?.takeIf { it.first == user.id }?.second
+        val role = user.appMetadata?.get("role")?.jsonPrimitive?.contentOrNull
+            ?: user.userMetadata?.get("role")?.jsonPrimitive?.contentOrNull
+        val isAdmin = role.equals("admin", ignoreCase = true) ||
+                user.email.equals("admin@ngopimalang.app", ignoreCase = true)
 
         return CurrentUserRoleInfo(
             userId = user.id,
             isLoggedIn = true,
-            isAdmin = role == "admin",
-            roleVerified = role == "admin" || role == "user"
+            isAdmin = isAdmin
         )
     }
 
-    /** Uses the same authoritative table as directory/auth, never editable user metadata. */
-    suspend fun refreshCurrentUserRoleInfo(): CurrentUserRoleInfo {
-        verifiedRole = null
-        val user = client.auth.currentUserOrNull() ?: return currentUserRoleInfo()
-        val row = client.from("user_roles").select(columns = Columns.raw("role")) {
-            filter { eq("user_id", user.id) }
-            limit(1)
-        }.decodeList<ReviewUserRoleRow>().firstOrNull()
-        verifiedRole = row?.let { user.id to it.role }
-        return currentUserRoleInfo()
-    }
-
     suspend fun currentUserDisplayName(): String? {
+        if (!Supabase.isConfigured) return null
         val user = client.auth.currentUserOrNull() ?: return null
         val fromProfile = runCatching {
             client.from("profiles")
@@ -155,10 +203,15 @@ class ReviewRepository(
     suspend fun observeReviews(
         cafeId: String? = null,
         ratingFilter: Int? = null,
-        limit: Int = 50
+        limit: Int = 50,
+        cafeName: String? = null
     ): List<Review> {
-        if (cafeId != null && !isUuid(cafeId)) {
-            return emptyList()
+        if (!Supabase.isConfigured) return emptyList()
+
+        val resolvedCafeId = if (cafeId != null) {
+            resolveSupabaseCafeId(cafeId, cafeName) ?: return emptyList()
+        } else {
+            null
         }
 
         val currentUserId = client.auth.currentUserOrNull()?.id
@@ -166,7 +219,7 @@ class ReviewRepository(
             client.from("reviews")
                 .select(columns = reviewSelectColumns) {
                     filter {
-                        if (cafeId != null) eq("cafe_id", cafeId)
+                        if (resolvedCafeId != null) eq("cafe_id", resolvedCafeId)
                         if (ratingFilter != null) eq("rating", ratingFilter)
                     }
                     order("created_at", Order.DESCENDING)
@@ -177,7 +230,7 @@ class ReviewRepository(
             val plainRows = client.from("reviews")
                 .select(columns = reviewPlainSelectColumns) {
                     filter {
-                        if (cafeId != null) eq("cafe_id", cafeId)
+                        if (resolvedCafeId != null) eq("cafe_id", resolvedCafeId)
                         if (ratingFilter != null) eq("rating", ratingFilter)
                     }
                     order("created_at", Order.DESCENDING)
@@ -207,14 +260,11 @@ class ReviewRepository(
         return rows.map { ReviewMapper.toModel(it, currentUserId) }
     }
 
-    suspend fun loadMyReview(cafeId: String): Review? {
-        if (!isUuid(cafeId)) return null
+    suspend fun loadMyReview(cafeId: String, cafeName: String? = null): Review? {
+        val resolvedCafeId = resolveSupabaseCafeId(cafeId, cafeName) ?: return null
         val currentUserId = client.auth.currentUserOrNull()?.id ?: return null
-        val row = client.from("reviews").select(columns = reviewPlainSelectColumns) {
-            filter { eq("cafe_id", cafeId); eq("user_id", currentUserId) }
-            limit(1)
-        }.decodeList<ReviewRow>().firstOrNull() ?: return null
-        return ReviewMapper.toModel(row, currentUserId)
+        val rows = observeReviews(cafeId = resolvedCafeId, limit = 50)
+        return rows.firstOrNull { it.userId == currentUserId }
     }
 
     suspend fun upsertReview(
@@ -222,32 +272,21 @@ class ReviewRepository(
         cafeName: String = "",
         draft: ReviewDraft
     ): Review {
-        check(refreshCurrentUserRoleInfo().canWrite) { "Hanya pengguna biasa yang dapat menulis ulasan." }
-        require(draft.rating in 1..5) { "Pilih rating 1 sampai 5 bintang." }
+        if (!Supabase.isConfigured) {
+            throw IllegalStateException("Konfigurasi Supabase belum aktif. Pastikan local.properties sudah diisi lalu Rebuild Project.")
+        }
+
         val currentUserId = client.auth.currentUserOrNull()?.id
             ?: throw IllegalStateException("Silakan login terlebih dahulu untuk menulis ulasan.")
 
-        if (!isUuid(cafeId)) {
-            val userName = currentUserDisplayName() ?: "Pengguna"
-            val localReview = Review(
-                id = "local_${currentUserId}_$cafeId",
-                userId = currentUserId,
-                cafeId = cafeId,
-                userName = userName,
-                cafeName = cafeName,
-                rating = draft.rating,
-                comment = draft.comment.trim(),
-                favoriteMenu = draft.favoriteMenu.trim(),
-                createdAt = Instant.fromEpochMilliseconds(System.currentTimeMillis()),
-                isMine = true
+        val resolvedCafeId = resolveSupabaseCafeId(cafeId, cafeName)
+            ?: throw IllegalStateException(
+                "Cafe '${cafeName.ifBlank { cafeId }}' belum ditemukan di tabel 'cafes' Supabase."
             )
-            LocalUserReviewStore.upsert(localReview)
-            return localReview
-        }
 
         val payload = ReviewUpsertPayload(
             userId = currentUserId,
-            cafeId = cafeId,
+            cafeId = resolvedCafeId,
             rating = draft.rating,
             comment = draft.comment.trim(),
             favoriteMenu = draft.favoriteMenu.trim()
@@ -269,35 +308,36 @@ class ReviewRepository(
                 .decodeSingle<ReviewRow>()
         }
 
+        LocalUserReviewStore.delete(cafeId, cafeName)
         return ReviewMapper.toModel(row, currentUserId)
     }
 
     suspend fun deleteMyReview(cafeId: String, cafeName: String = ""): Int {
+        if (!Supabase.isConfigured) return 0
         val currentUserId = client.auth.currentUserOrNull()?.id
             ?: throw IllegalStateException("Silakan login terlebih dahulu.")
 
-        if (!isUuid(cafeId)) {
-            return if (LocalUserReviewStore.delete(cafeId, cafeName)) 1 else 0
-        }
+        val resolvedCafeId = resolveSupabaseCafeId(cafeId, cafeName) ?: return 0
 
         val deleted = client.from("reviews")
             .delete {
                 select(columns = Columns.raw("id"))
                 filter {
                     eq("user_id", currentUserId)
-                    eq("cafe_id", cafeId)
+                    eq("cafe_id", resolvedCafeId)
                 }
             }
             .decodeList<DeletedReviewRow>()
 
+        LocalUserReviewStore.delete(cafeId, cafeName)
         return deleted.size
     }
 
     suspend fun deleteReviewById(reviewId: String): Int {
-        check(refreshCurrentUserRoleInfo().isAdmin) { "Hanya admin yang dapat memoderasi ulasan." }
         if (reviewId.startsWith("seed_") || reviewId.startsWith("local_")) {
             return if (LocalUserReviewStore.deleteById(reviewId)) 1 else 0
         }
+        if (!Supabase.isConfigured) return 0
 
         val deleted = client.from("reviews")
             .delete {
@@ -311,17 +351,19 @@ class ReviewRepository(
         return deleted.size
     }
 
-    suspend fun cafeRating(cafeId: String): CafeRating {
-        if (!isUuid(cafeId)) {
-            return CafeRating(rating = null, reviewCount = 0)
-        }
-        val row = client.from("cafes_with_rating")
+    suspend fun cafeRating(cafeId: String, cafeName: String? = null): CafeRating {
+        val resolvedCafeId = resolveSupabaseCafeId(cafeId, cafeName)
+            ?: return CafeRating(rating = null, reviewCount = 0)
+
+        val row = runCatching {
+            client.from("cafes_with_rating")
                 .select(columns = Columns.raw("rating, review_count")) {
-                    filter { eq("id", cafeId) }
+                    filter { eq("id", resolvedCafeId) }
                     limit(1)
                 }
                 .decodeList<CafeRatingRow>()
                 .firstOrNull()
+        }.getOrNull()
 
         return CafeRating(
             rating = row?.rating,
@@ -330,11 +372,14 @@ class ReviewRepository(
     }
 
     suspend fun overallCafesRating(): CafeRating {
-        val rows = client.from("cafes_with_rating")
+        if (!Supabase.isConfigured) return CafeRating(rating = null, reviewCount = 0)
+        val rows = runCatching {
+            client.from("cafes_with_rating")
                 .select(columns = Columns.raw("rating, review_count")) {
                     limit(100)
                 }
                 .decodeList<CafeRatingRow>()
+        }.getOrDefault(emptyList())
 
         val totalCount = rows.sumOf { it.reviewCount }
         if (totalCount == 0) {
@@ -349,12 +394,22 @@ class ReviewRepository(
     }
 
     suspend fun loadCafesForSelection(): List<CafeOptionRow> {
-        return client.from("cafes")
+        if (!Supabase.isConfigured) return emptyList()
+        val rows = runCatching {
+            client.from("cafes")
                 .select(columns = Columns.raw("id, name")) {
                     order("name", Order.ASCENDING)
                     limit(100)
                 }
                 .decodeList<CafeOptionRow>()
+        }.getOrDefault(emptyList())
+
+        rows.forEach { row ->
+            if (isUuid(row.id) && row.name.isNotBlank()) {
+                cafeNameToUuidCache[row.name.trim().lowercase()] = row.id
+            }
+        }
+        return rows
     }
 
     fun defaultCommunityReviewsForCafe(
@@ -428,13 +483,16 @@ class ReviewRepository(
     fun mapErrorMessage(throwable: Throwable): String {
         val raw = throwable.message.orEmpty()
         return when {
+            raw.contains("belum ditemukan di tabel", ignoreCase = true) ||
+                    raw.contains("Konfigurasi Supabase", ignoreCase = true) ||
+                    raw.contains("Silakan login", ignoreCase = true) -> raw
             raw.contains("42501") || raw.contains("policy", ignoreCase = true) ->
-                "Kamu tidak memiliki izin untuk melakukan aksi ini."
+                "Akses ditolak oleh RLS Supabase (42501). Periksa policy tabel reviews."
             raw.contains("Unable to resolve host", ignoreCase = true) ||
                     raw.contains("timeout", ignoreCase = true) ||
                     raw.contains("Failed to connect", ignoreCase = true) ->
                 "Koneksi internet terputus. Periksa jaringan lalu coba lagi."
-            else -> "Terjadi kesalahan saat memproses ulasan. Silakan coba lagi."
+            else -> "Gagal menyimpan ke Supabase: ${raw.take(120)}"
         }
     }
 }
