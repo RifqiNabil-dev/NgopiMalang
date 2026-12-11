@@ -353,15 +353,9 @@ fun ReviewsScreen(
                                     targetCafeIdForForm = review.cafeId
                                 }
                             } else null,
-                            onDeleteClick = when {
-                                uiState.isAdmin -> {
-                                    { reviewPendingDelete = review }
-                                }
-                                review.isMine && uiState.canWrite -> {
-                                    { viewModel.deleteMyReviewForCafe(review.cafeId) }
-                                }
-                                else -> null
-                            }
+                            onDeleteClick = if (uiState.isAdmin) {
+                                { reviewPendingDelete = review }
+                            } else null
                         )
                     }
                 }
