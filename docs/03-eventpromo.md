@@ -1,6 +1,6 @@
 # Fitur Event & Promo Cafe — bahan & tugas
 
-> **Pemilik:** Rifqi Nabil Al Fath — folder `features/eventpromo/` baru berisi `README.md`.
+> **Pemilik:** Rifqi Nabil Al Fath — folder `features/eventpromo/` baru berisi `../README.md`.
 > **Panduan** yang isinya bahan yang sudah tersedia + daftar tugas. ikuti aturan di [08-komponen-bersama.md](08-komponen-bersama.md).
 
 ---
@@ -49,7 +49,7 @@ tapi isinya masih `FeaturePlaceholderScreen(...)`. Ganti blok itu dengan layarmu
 | 1 | `features/eventpromo/EventPromoViewModel.kt` | state + filter kategori |
 | 2 | `features/eventpromo/EventPromoScreen.kt` | daftar event & promo |
 | 3 | (opsional) `EventDetailScreen.kt` | detail satu event |
-| 4 | update `README.md` di folder fitur | catatan singkat apa yang sudah dibuat |
+| 4 | update `../README.md` di folder fitur | catatan singkat apa yang sudah dibuat |
 
 Rincian tugas:
 

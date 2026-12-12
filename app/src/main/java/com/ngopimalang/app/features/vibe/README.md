@@ -10,4 +10,4 @@ Belum diisi. Target: HorizontalPager + TabRow per vibe, daftar cafe per vibe (La
 
 ---
 
-📖 **Panduan lengkap:** [`docs/07-vibe.md`](../../../../../../assets/docs/07-vibe.md)
+📖 **Panduan lengkap:** [`docs/07-vibe.md`](../../../../../../../../../docs/07-vibe.md)

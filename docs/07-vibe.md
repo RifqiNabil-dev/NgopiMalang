@@ -1,6 +1,6 @@
 # Fitur Kategori Vibe Cafe — bahan & tugas
 
-> **Pemilik:** Evia Vinata — folder `features/vibe/` baru berisi `README.md`.
+> **Pemilik:** Evia Vinata — folder `features/vibe/` baru berisi `../README.md`.
 > **Panduan** yang isinya bahan yang sudah tersedia + daftar tugas. ikuti aturan di [08-komponen-bersama.md](08-komponen-bersama.md).
 
 ---
@@ -51,7 +51,7 @@ masih `FeaturePlaceholderScreen(...)`. Ganti blok itu dengan layarmu.
 | 1 | `features/vibe/VibeViewModel.kt` | state + vibe terpilih + daftar cafe per vibe |
 | 2 | `features/vibe/VibeScreen.kt` | tab vibe + daftar cafe di dalamnya |
 | 3 | (opsional) `VibeDetailScreen.kt` | detail satu vibe |
-| 4 | update `README.md` di folder fitur | catatan singkat apa yang sudah dibuat |
+| 4 | update `../README.md` di folder fitur | catatan singkat apa yang sudah dibuat |
 
 Rincian tugas:
 

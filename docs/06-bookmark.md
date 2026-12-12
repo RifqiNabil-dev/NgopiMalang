@@ -1,6 +1,6 @@
 # Fitur Saved Spot / Bookmark — bahan & tugas
 
-> **Pemilik:** Shananda Putri Aisyah — folder `features/bookmark/` baru berisi `README.md`.
+> **Pemilik:** Shananda Putri Aisyah — folder `features/bookmark/` baru berisi `../README.md`.
 > **Panduan** yang isinya bahan yang sudah tersedia + daftar tugas. ikuti aturan di [08-komponen-bersama.md](08-komponen-bersama.md).
 
 ---
@@ -51,7 +51,7 @@ Ganti blok itu dengan layarmu.
 | 1 | `features/bookmark/BookmarkItem.kt` | model bookmark (tabel di atas) |
 | 2 | `features/bookmark/BookmarkViewModel.kt` | state + aksi simpan/hapus/ubah catatan |
 | 3 | `features/bookmark/BookmarkScreen.kt` | daftar saved spot + empty state |
-| 4 | update `README.md` di folder fitur | catatan singkat apa yang sudah dibuat |
+| 4 | update `../README.md` di folder fitur | catatan singkat apa yang sudah dibuat |
 
 Rincian tugas:
 

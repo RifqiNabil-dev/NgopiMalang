@@ -10,4 +10,4 @@ Belum diisi. Target: daftar ulasan + filter tab (HorizontalPager) → detail ula
 
 ---
 
-📖 **Panduan lengkap:** [`docs/05-reviews.md`](../../../../../../assets/docs/05-reviews.md)
+📖 **Panduan lengkap:** [`docs/05-reviews.md`](../../../../../../../../../docs/05-reviews.md)
