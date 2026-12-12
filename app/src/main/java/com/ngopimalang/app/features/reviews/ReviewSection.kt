@@ -29,7 +29,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -41,11 +40,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ngopimalang.app.core.components.RatingStars
 import com.ngopimalang.app.core.components.ReviewCard
 import com.ngopimalang.app.core.model.Review
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -57,6 +59,7 @@ data class ReviewSectionUiState(
     val cafeId: String = "",
     val cafeName: String = "",
     val defaultRating: Double = 0.0,
+    val allReviews: List<Review> = emptyList(),
     val reviews: List<Review> = emptyList(),
     val myReview: Review? = null,
     val ratingFilter: Int? = null,
@@ -83,6 +86,8 @@ class ReviewSectionViewModel(
     private val _formError = MutableStateFlow<String?>(null)
     val formError: StateFlow<String?> = _formError.asStateFlow()
 
+    private var loadJob: Job? = null
+
     fun load(
         cafeId: String,
         cafeName: String = "",
@@ -90,6 +95,8 @@ class ReviewSectionViewModel(
         ratingFilter: Int? = _uiState.value.ratingFilter
     ) {
         if (cafeId.isBlank() && cafeName.isBlank()) return
+        loadJob?.cancel()
+
         val access = repo.currentUserRoleInfo()
         _uiState.update {
             it.copy(
@@ -105,18 +112,26 @@ class ReviewSectionViewModel(
             )
         }
 
-        viewModelScope.launch {
+        loadJob = viewModelScope.launch {
             try {
-                val latestAccess = repo.refreshCurrentUserRoleInfo()
+                val latestAccess = repo.currentUserRoleInfo()
                 val resolvedCafeId = resolveSupabaseCafeId(cafeId, cafeName)
                 require(repo.isUuid(resolvedCafeId)) { "Cafe belum terhubung ke database." }
-                val reviews = repo.observeReviews(cafeId = resolvedCafeId, limit = 50)
+
+                val fetchedReviews = repo.observeReviews(cafeId = resolvedCafeId, limit = 50)
                 val summary = repo.cafeRating(resolvedCafeId)
                 val mine = repo.loadMyReview(resolvedCafeId)
-                _uiState.update {
-                    it.copy(
+
+                _uiState.update { current ->
+                    val activeFilter = current.ratingFilter
+                    current.copy(
                         cafeId = resolvedCafeId,
-                        reviews = if (ratingFilter == null) reviews else reviews.filter { item -> item.rating == ratingFilter },
+                        allReviews = fetchedReviews,
+                        reviews = if (activeFilter == null) {
+                            fetchedReviews
+                        } else {
+                            fetchedReviews.filter { item -> item.rating == activeFilter }
+                        },
                         myReview = mine,
                         rating = summary.rating,
                         reviewCount = summary.reviewCount,
@@ -127,9 +142,15 @@ class ReviewSectionViewModel(
                         errorMessage = null
                     )
                 }
-            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-            catch (e: Exception) {
-                _uiState.update { it.copy(isLoading = false, canWrite = false, errorMessage = repo.mapErrorMessage(e)) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        errorMessage = repo.mapErrorMessage(e)
+                    )
+                }
             }
         }
     }
@@ -146,12 +167,16 @@ class ReviewSectionViewModel(
 
     fun onRatingFilterChange(rating: Int?) {
         if (_uiState.value.ratingFilter == rating) return
-        load(
-            cafeId = _uiState.value.cafeId,
-            cafeName = _uiState.value.cafeName,
-            defaultRating = _uiState.value.defaultRating,
-            ratingFilter = rating
-        )
+        _uiState.update { current ->
+            current.copy(
+                ratingFilter = rating,
+                reviews = if (rating == null) {
+                    current.allReviews
+                } else {
+                    current.allReviews.filter { item -> item.rating == rating }
+                }
+            )
+        }
     }
 
     fun openForm() {
@@ -225,8 +250,12 @@ class ReviewSectionViewModel(
                     ratingFilter = _uiState.value.ratingFilter
                 )
             }.onFailure { throwable ->
-                _uiState.update { it.copy(isSaving = false) }
-                _uiState.update { it.copy(errorMessage = repo.mapErrorMessage(throwable)) }
+                _uiState.update {
+                    it.copy(
+                        isSaving = false,
+                        errorMessage = repo.mapErrorMessage(throwable)
+                    )
+                }
             }
         }
     }
@@ -239,10 +268,11 @@ class ReviewSectionViewModel(
 
         viewModelScope.launch {
             runCatching {
+                val resolvedCafeId = resolveSupabaseCafeId(_uiState.value.cafeId, _uiState.value.cafeName)
                 val affectedRows = if (access.isAdmin) {
                     repo.deleteReviewById(review.id)
                 } else {
-                    repo.deleteMyReview(_uiState.value.cafeId, _uiState.value.cafeName)
+                    repo.deleteMyReview(resolvedCafeId, _uiState.value.cafeName)
                 }
                 if (affectedRows == 0) {
                     throw IllegalStateException("42501: Ulasan tidak dapat dihapus.")
@@ -256,8 +286,12 @@ class ReviewSectionViewModel(
                     ratingFilter = _uiState.value.ratingFilter
                 )
             }.onFailure { throwable ->
-                _uiState.update { it.copy(isSaving = false) }
-                _uiState.update { it.copy(errorMessage = repo.mapErrorMessage(throwable)) }
+                _uiState.update {
+                    it.copy(
+                        isSaving = false,
+                        errorMessage = repo.mapErrorMessage(throwable)
+                    )
+                }
             }
         }
     }
