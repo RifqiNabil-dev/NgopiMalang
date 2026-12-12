@@ -4,7 +4,7 @@ Aplikasi mobile berbasis Android untuk menemukan kafe dan *spot* nongkrong di Ko
 
 * **Mata Kuliah:** Pengembangan Aplikasi Peranti Bergerak
 * **Dosen Pengampu:** Muhammad Aminul Akbar, S.Kom., M.T.
-* **Kelompok:** Kelompok Ngopi
+* **Kelompok:** Ngopi Malang
 
 ## 👥 Tim Pengembang
 
